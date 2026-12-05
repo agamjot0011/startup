@@ -1,0 +1,14 @@
+{
+  "name": "liverecord-devdb",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Local Postgres (PGlite) used only for the offline demo. Supabase is the real database.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1"
+  }
+}

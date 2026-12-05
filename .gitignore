@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.env
+# Secrets — the connection string contains the database password
+.secrets/
+backend/.secrets/
+.pytest_cache/
+backend/uploads/
+
+# Node
+node_modules/
+dist/
+.vite/
+devdb/data/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.tsbuildinfo

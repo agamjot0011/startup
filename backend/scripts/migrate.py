@@ -43,7 +43,6 @@ def main() -> int:
                 (settings.db_schema,),
             )
             print(f"[migrate] tables in schema: {cur.fetchone()['n']}")
-    db.close_pool()
     print("[migrate] done")
     return 0
 

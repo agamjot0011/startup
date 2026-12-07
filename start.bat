@@ -40,6 +40,7 @@ echo [db] checking the Supabase connection
 echo [db] applying schema and demo data
 ".venv\Scripts\python.exe" -m scripts.migrate || goto :error
 ".venv\Scripts\python.exe" -m scripts.seed || goto :error
+".venv\Scripts\python.exe" -m scripts.seed_phase2 || goto :error
 
 echo.
 echo [run] WZDM LiveRecord on http://localhost:8000

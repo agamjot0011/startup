@@ -25,6 +25,13 @@ import { ImportDetail, Imports } from "./pages/staff/imports";
 import { ProxyConsent, Workforce } from "./pages/admin/people";
 import { ContentLibrary, Rules } from "./pages/admin/library";
 import { AuditAccess, Readiness, RecordExports, SupportGrants } from "./pages/admin/governance";
+import OwnerValue from "./pages/owner/value";
+import Retention from "./pages/staff/retention";
+import Scheduling from "./pages/staff/scheduling";
+import BadgeScreen from "./pages/admin/badge";
+import Assistants from "./pages/admin/assistants";
+import Referrals from "./pages/admin/referrals";
+import FamilyHousehold from "./pages/family-household";
 
 function Splash() {
   return (
@@ -41,16 +48,21 @@ function RequireAuth({
   children,
   staff,
   cap,
+  feature,
 }: {
   children: ReactNode;
   staff?: boolean;
   cap?: string;
+  feature?: string;
 }) {
   const { session, loading, isStaff, can } = useAuth();
   const location = useLocation();
   if (loading) return <Splash />;
   if (!session) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />;
   if (staff && !isStaff) return <Navigate to="/family/home" replace />;
+  if (feature && !(session.features ?? []).includes(feature)) {
+    return <Navigate to={isStaff ? "/staff/inbox" : "/family/home"} replace />;
+  }
   if (cap && !can(cap)) {
     return (
       <Shell>
@@ -72,9 +84,13 @@ export default function App() {
   const { session, loading } = useAuth();
   if (loading) return <Splash />;
 
+  const familyHome = (session?.features ?? []).includes("family.household")
+    ? "/family/household"
+    : "/family/home";
+
   return (
     <Routes>
-      <Route path="/sign-in" element={session ? <Navigate to={session.user.kind === "staff" ? "/staff/inbox" : "/family/home"} replace /> : <SignIn />} />
+      <Route path="/sign-in" element={session ? <Navigate to={session.user.kind === "staff" ? "/staff/inbox" : familyHome} replace /> : <SignIn />} />
       <Route path="/activate-account" element={<Activate />} />
       <Route path="/recover-account" element={<Recover />} />
       <Route path="/safe-route" element={<SafeRoute />} />
@@ -105,6 +121,16 @@ export default function App() {
       <Route path="/admin/support" element={<RequireAuth staff cap="admin.support"><SupportGrants /></RequireAuth>} />
       <Route path="/admin/exports" element={<RequireAuth staff cap="admin.exports"><RecordExports /></RequireAuth>} />
 
+      {/* ---------------------------------------------------- phase 2 extension */}
+      <Route path="/owner/value" element={<RequireAuth staff cap="owner.value.read" feature="owner.value"><OwnerValue /></RequireAuth>} />
+      <Route path="/staff/retention" element={<RequireAuth staff cap="retention.read" feature="retention.life"><Retention /></RequireAuth>} />
+      <Route path="/staff/scheduling" element={<RequireAuth staff cap="scheduling.read" feature="scheduling.visit_light"><Scheduling /></RequireAuth>} />
+      <Route path="/admin/badge" element={<RequireAuth staff cap="badge.manage" feature="badge.response"><BadgeScreen /></RequireAuth>} />
+      <Route path="/admin/assistants" element={<RequireAuth staff cap="protocols.read" feature="workforce.assistant_mode"><Assistants /></RequireAuth>} />
+      <Route path="/admin/referrals" element={<RequireAuth staff cap="admin.referrals" feature="referrals.dentist_report"><Referrals /></RequireAuth>} />
+
+      <Route path="/family/household" element={<RequireAuth feature="family.household"><FamilyHousehold /></RequireAuth>} />
+
       <Route path="/family/home" element={<RequireAuth><FamilyHome /></RequireAuth>} />
       <Route path="/family/patients/:patientId/timeline" element={<RequireAuth><FamilyTimeline /></RequireAuth>} />
       <Route path="/family/patients/:patientId/today" element={<RequireAuth><FamilyToday /></RequireAuth>} />
@@ -112,7 +138,7 @@ export default function App() {
       <Route path="/family/patients/:patientId/digest" element={<RequireAuth><FamilyDigest /></RequireAuth>} />
       <Route path="/family/access-and-sharing" element={<RequireAuth><FamilySharing /></RequireAuth>} />
 
-      <Route path="*" element={<Navigate to={session ? (session.user.kind === "staff" ? "/staff/inbox" : "/family/home") : "/sign-in"} replace />} />
+      <Route path="*" element={<Navigate to={session ? (session.user.kind === "staff" ? "/staff/inbox" : familyHome) : "/sign-in"} replace />} />
     </Routes>
   );
 }

@@ -20,5 +20,11 @@ if [ ! -f ../frontend/dist/index.html ]; then
   (cd ../frontend && npm install && npm run build)
 fi
 
+echo "[db] applying schema and demo data"
+"$PY" -m scripts.migrate
+"$PY" -m scripts.seed
+"$PY" -m scripts.seed_phase2
+
 echo "[run] WZDM LiveRecord on http://localhost:8000"
+echo "      sign in as rohit@wzdm.health / LiveRecord!2026"
 exec "$PY" -m uvicorn app.main:app --host 127.0.0.1 --port 8000

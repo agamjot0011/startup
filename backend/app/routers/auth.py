@@ -16,6 +16,7 @@ from ..deps import (
     SESSION_COOKIE,
     Context,
     audit,
+    enabled_features,
     load_context,
 )
 from ..errors import AppError, unauthorised
@@ -388,6 +389,7 @@ def me(request: Request) -> dict[str, Any]:
         "capabilities": sorted(
             {cap for role in ctx["roles"] for cap in CAPABILITIES.get(role, set())}
         ),
+        "features": sorted(enabled_features(ctx.practice_id)) if ctx.practice_id else [],
     }
 
 

@@ -16,14 +16,21 @@ from .errors import AppError, app_error_handler, unhandled_handler
 from .routers import (
     admin,
     auth,
+    badge,
     cards,
     clinical,
     frontdesk,
+    household,
     imports,
     messaging,
     operations,
+    owner,
     patients,
+    protocols,
+    referrals,
     reports,
+    retention,
+    scheduling,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -60,6 +67,13 @@ for router in (
     imports.router,
     messaging.router,
     admin.router,
+    owner.router,
+    retention.router,
+    scheduling.router,
+    badge.router,
+    protocols.router,
+    referrals.router,
+    household.router,
 ):
     app.include_router(router)
 

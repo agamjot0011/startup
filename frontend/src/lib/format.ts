@@ -64,6 +64,20 @@ export function pct(value: number | null | undefined, digits = 0): string {
   return `${value.toFixed(digits)}%`;
 }
 
+export function fmtMoney(value: number | null | undefined, currency = "USD", digits = 0): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
+  } catch {
+    return `$${value.toFixed(digits)}`;
+  }
+}
+
 export function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);

@@ -18,6 +18,7 @@ export type Session = {
   membership_id: string | null;
   practices: { id: string; name: string; slug: string; timezone: string; roles: Role[]; membership_id: string }[];
   capabilities: string[];
+  features?: string[];
   mfa_pending?: boolean;
 };
 

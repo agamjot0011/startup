@@ -21,27 +21,46 @@ CAPABILITIES: dict[str, set[str]] = {
         "cards.act", "ops.view", "metrics.view", "frontdesk.manage", "import.run",
         "admin.rules", "admin.content", "admin.audit", "admin.exports", "admin.readiness",
         "admin.proxy", "workforce.view",
+        # Phase 2 extension
+        "owner.value.read", "scheduling.read", "scheduling.write",
+        "retention.read", "retention.write", "retention.review", "admin.referrals",
+        "badge.manage", "protocols.read", "protocols.write", "competency.read",
     },
     "assistant": {
         "clinical.view", "clinical.capture", "cards.view", "cards.act", "ops.view",
         "frontdesk.manage", "import.run",
+        # Phase 2 extension
+        "scheduling.read", "retention.read", "retention.review",
+        "protocols.read", "competency.read",
     },
     "front_desk": {
         "cards.view", "cards.act", "frontdesk.manage", "import.run", "ops.view",
         "clinical.limited", "workforce.view",
+        # Phase 2 extension
+        "scheduling.read", "scheduling.write", "retention.read", "retention.write",
+        "protocols.read",
     },
     "practice_manager": {
         "cards.view", "cards.act", "ops.view", "metrics.view", "frontdesk.manage",
         "import.run", "admin.workforce", "admin.rules", "admin.content", "admin.audit",
         "admin.exports", "admin.readiness", "admin.proxy", "admin.support", "workforce.view",
         "clinical.limited",
+        # Phase 2 extension
+        "owner.value.read", "owner.value.write", "scheduling.read", "scheduling.write",
+        "retention.read", "retention.write", "retention.review", "admin.referrals",
+        "badge.manage", "protocols.read", "protocols.write", "competency.read",
     },
-    "guardian": {"family.view", "family.report", "family.share"},
-    "patient": {"family.view", "family.report", "family.share"},
+    "guardian": {"family.view", "family.report", "family.share", "family.retention"},
+    "patient": {"family.view", "family.report", "family.share", "family.retention"},
     "admin": {
         "admin.workforce", "admin.rules", "admin.content", "admin.audit", "admin.exports",
         "admin.readiness", "admin.proxy", "admin.support", "workforce.view", "ops.view",
         "metrics.view",
+        # Phase 2 extension
+        "owner.value.read", "owner.value.write", "badge.manage",
+        "protocols.read", "protocols.write", "competency.read", "admin.referrals",
+        "scheduling.read", "scheduling.write",
+        "retention.read", "retention.write", "retention.review",
     },
 }
 
@@ -101,6 +120,7 @@ def _session_row(token: str) -> dict[str, Any] | None:
                p.name AS practice_name, p.timezone AS practice_timezone,
                p.phone AS practice_phone, p.emergency_text AS practice_emergency,
                p.quiet_start AS practice_quiet_start, p.quiet_end AS practice_quiet_end,
+               p.address AS practice_address, p.booking_horizon_days AS practice_horizon,
                p.settings AS practice_settings, p.status AS practice_status,
                COALESCE(array_agg(DISTINCT mr.role) FILTER (WHERE mr.role IS NOT NULL), '{}') AS roles
           FROM sessions s
@@ -167,9 +187,11 @@ def load_context(request: Request, *, allow_mfa_pending: bool = False) -> Contex
             "name": row["practice_name"],
             "timezone": row["practice_timezone"],
             "phone": row["practice_phone"],
+            "address": row["practice_address"],
             "emergency_text": row["practice_emergency"],
             "quiet_start": row["practice_quiet_start"],
             "quiet_end": row["practice_quiet_end"],
+            "booking_horizon_days": row["practice_horizon"],
             "settings": db.as_json(row["practice_settings"]) or {},
             "status": row["practice_status"],
         }
@@ -242,6 +264,24 @@ def require_practice_settings(ctx: Context) -> dict[str, Any]:
     if not ctx.get("practice"):
         raise AppError("practice_required", "Select a practice to continue.", 409)
     return ctx["practice"]
+
+
+# --------------------------------------------------------------- entitlements
+def enabled_features(practice_id: str) -> set[str]:
+    rows = db.fetch_all(
+        """
+        SELECT feature_key FROM practice_features
+         WHERE practice_id = %s AND (expires_at IS NULL OR expires_at > now())
+        """,
+        (practice_id,),
+    )
+    return {r["feature_key"] for r in rows}
+
+
+def require_feature(ctx: Context, key: str) -> None:
+    """Absent entitlement returns 404, so a practice cannot enumerate what it lacks."""
+    if key not in enabled_features(ctx.practice_id):
+        raise AppError("not_found", "The record could not be found.", 404)
 
 
 def audit(

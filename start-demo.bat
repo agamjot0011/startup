@@ -38,6 +38,7 @@ set DB_POOL_MAX=1
 
 "%PY%" -m scripts.migrate || goto :error
 "%PY%" -m scripts.seed || goto :error
+"%PY%" -m scripts.seed_phase2 || goto :error
 
 echo [run] WZDM LiveRecord on http://localhost:8000
 "%PY%" -m uvicorn app.main:app --host 127.0.0.1 --port 8000

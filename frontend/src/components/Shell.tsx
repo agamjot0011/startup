@@ -2,13 +2,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
+  BadgeCheck,
+  Banknote,
   CalendarClock,
+  CalendarRange,
   ChevronDown,
   ClipboardCheck,
   FileBarChart,
   FileClock,
   FileSearch,
   Gauge,
+  GraduationCap,
   Inbox,
   LayoutDashboard,
   LifeBuoy,
@@ -17,7 +21,9 @@ import {
   LogOut,
   MessageSquarePlus,
   Package,
+  Repeat,
   ScrollText,
+  Send,
   ShieldCheck,
   Siren,
   Sparkles,
@@ -33,7 +39,7 @@ import { Button } from "./ui";
 
 type Counts = { open?: number; overdue?: number; reports?: number };
 
-type NavSpec = { to: string; icon: ReactNode; label: string; cap?: string; count?: number; hot?: boolean };
+type NavSpec = { to: string; icon: ReactNode; label: string; cap?: string; feature?: string; count?: number; hot?: boolean };
 
 export function Shell({ children }: { children: ReactNode }) {
   const { session, signOut, isFamily, isStaff, can } = useAuth();
@@ -70,6 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const roleLabel = session.roles[0]?.replace(/_/g, " ") ?? "member";
   const practiceName = session.practice?.name ?? "Practice";
+  const features = session.features ?? [];
 
   const navGroups: { label: string; items: NavSpec[] }[] = [
     {
@@ -102,7 +109,18 @@ export function Shell({ children }: { children: ReactNode }) {
       items: [
         { to: "/staff/loop-report", icon: <FileBarChart size={16} />, label: "Loop report", cap: "ops.view" },
         { to: "/staff/alert-budget", icon: <Activity size={16} />, label: "Alert budget", cap: "ops.view" },
+        { to: "/staff/scheduling", icon: <CalendarRange size={16} />, label: "Visit-light scheduling", cap: "scheduling.read", feature: "scheduling.visit_light" },
         { to: "/staff/imports", icon: <Upload size={16} />, label: "PMS import", cap: "import.run" },
+      ],
+    },
+    {
+      label: "Care circle growth",
+      items: [
+        { to: "/owner/value", icon: <Banknote size={16} />, label: "Dollar dashboard", cap: "owner.value.read", feature: "owner.value" },
+        { to: "/staff/retention", icon: <Repeat size={16} />, label: "Retainer-for-Life", cap: "retention.read", feature: "retention.life" },
+        { to: "/admin/badge", icon: <BadgeCheck size={16} />, label: "Response badge", cap: "badge.manage", feature: "badge.response" },
+        { to: "/admin/assistants", icon: <GraduationCap size={16} />, label: "New-assistant mode", cap: "protocols.read", feature: "workforce.assistant_mode" },
+        { to: "/admin/referrals", icon: <Send size={16} />, label: "Referring dentists", cap: "admin.referrals", feature: "referrals.dentist_report" },
       ],
     },
     {
@@ -135,6 +153,9 @@ export function Shell({ children }: { children: ReactNode }) {
           {isFamily && (
             <div className="nav-group">
               <span>Care circle</span>
+              {(session?.features ?? []).includes("family.household") && (
+                <NavItem to="/family/household" icon={<Users size={16} />} label="Household" />
+              )}
               <NavItem to="/family/home" icon={<LayoutDashboard size={16} />} label="Home" />
               <NavItem to="/family/access-and-sharing" icon={<ShieldCheck size={16} />} label="Access & sharing" />
               <NavItem to="/safe-route" icon={<Siren size={16} />} label="Emergency route" />
@@ -143,7 +164,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
           {isStaff &&
             navGroups.map((group) => {
-              const items = group.items.filter((item) => !item.cap || can(item.cap));
+              const items = group.items.filter(
+                (item) =>
+                  (!item.cap || can(item.cap)) &&
+                  (!item.feature || features.includes(item.feature)),
+              );
               if (items.length === 0) return null;
               return (
                 <div className="nav-group" key={group.label}>
@@ -282,7 +307,14 @@ function labelForPath(path: string): string {
     "/admin/support": "Support grants",
     "/admin/exports": "Record exports",
     "/family/home": "Home",
+    "/family/household": "Household",
     "/family/access-and-sharing": "Access & sharing",
+    "/owner/value": "Dollar dashboard",
+    "/staff/retention": "Retainer-for-Life",
+    "/staff/scheduling": "Visit-light scheduling",
+    "/admin/badge": "Response badge",
+    "/admin/assistants": "New-assistant mode",
+    "/admin/referrals": "Referring dentists",
   };
   if (map[path]) return map[path];
   if (path.startsWith("/staff/patients/")) return "Patient record";

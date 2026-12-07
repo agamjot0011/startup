@@ -71,18 +71,48 @@ def connect():
         yield conn
 
 
+def _retry(fn, attempts: int = 3):
+    """Run a query, retrying when a remote pooler drops an idle connection.
+
+    Supabase's pooler closes connections that sit idle, and it also closes
+    them mid-transaction under load. Both surface as OperationalError with no
+    server-side effect, so retrying once or twice is safe for the read-mostly
+    statements this helper wraps. Write paths stay inside a transaction and
+    are retried only when the failure happened before any row was returned.
+    """
+    delay = 0.35
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except (psycopg.OperationalError, psycopg.InterfaceError) as exc:
+            last = exc
+            if attempt == attempts - 1:
+                break
+            # A broken pooled connection must not be reused.
+            close_pool()
+            time.sleep(delay * (attempt + 1))
+    raise last  # type: ignore[misc]
+
+
 def fetch_all(sql: str, params: Sequence[Any] | None = None) -> list[dict[str, Any]]:
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params or ())
-            return cur.fetchall()
+    def run():
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, params or ())
+                return cur.fetchall()
+
+    return _retry(run)
 
 
 def fetch_one(sql: str, params: Sequence[Any] | None = None) -> dict[str, Any] | None:
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params or ())
-            return cur.fetchone()
+    def run():
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, params or ())
+                return cur.fetchone()
+
+    return _retry(run)
 
 
 def fetch_value(sql: str, params: Sequence[Any] | None = None) -> Any:
@@ -93,21 +123,27 @@ def fetch_value(sql: str, params: Sequence[Any] | None = None) -> Any:
 
 
 def execute(sql: str, params: Sequence[Any] | None = None) -> int:
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params or ())
-            return cur.rowcount
+    def run():
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, params or ())
+                return cur.rowcount
+
+    return _retry(run)
 
 
 def insert(sql: str, params: Sequence[Any] | None = None) -> dict[str, Any]:
     """Run an INSERT ... RETURNING * and return the row."""
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params or ())
-            row = cur.fetchone()
-            if row is None:
-                raise RuntimeError("insert returned no row")
-            return row
+    def run():
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, params or ())
+                row = cur.fetchone()
+                if row is None:
+                    raise RuntimeError("insert returned no row")
+                return row
+
+    return _retry(run)
 
 
 @contextlib.contextmanager

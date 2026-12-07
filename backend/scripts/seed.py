@@ -108,6 +108,11 @@ def main() -> int:
     pid = str(practice["id"])
     print("[seed] practice", pid)
 
+    from app.services.provisioning import ensure_practice_defaults
+
+    provisioned = ensure_practice_defaults(pid)
+    print(f"[seed] phase 2 extension provisioned: {provisioned}")
+
     # ---------------------------------------------------------------- staff
     staff_ids: dict[str, str] = {}
     for email, name, role, title, mfa in STAFF:
